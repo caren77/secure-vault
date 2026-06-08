@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>国密保密文件库 · SM4+SM3</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3354;
+      --accent: #4f7fff;
+      --accent2: #38d9a9;
+      --danger: #ff6b6b;
+      --warn: #ffd43b;
+      --text: #e8eaf6;
+      --muted: #6c7293;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', 'PingFang SC', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ─── Header ─── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+    }
+    .logo {
+      display: flex; align-items: center; gap: 12px;
+      font-size: 1.2rem; font-weight: 700; letter-spacing: .5px;
+    }
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+    .badge {
+      font-size: .7rem; padding: 2px 8px;
+      border-radius: 20px; background: var(--surface2);
+      border: 1px solid var(--border); color: var(--muted);
+    }
+    .status-bar { display: flex; align-items: center; gap: 12px; }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--danger);
+    }
+    .status-dot.unlocked { background: var(--accent2); }
+    #status-text { font-size: .85rem; color: var(--muted); }
+
+    /* ─── Layout ─── */
+    main {
+      max-width: 900px;
+      margin: 48px auto;
+      padding: 0 24px;
+    }
+
+    /* ─── Card ─── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      margin-bottom: 24px;
+    }
+    .card-title {
+      font-size: 1rem; font-weight: 600;
+      margin-bottom: 20px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .card-title span { color: var(--muted); font-size: .8rem; font-weight: 400; }
+
+    /* ─── Form ─── */
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-size: .82rem; color: var(--muted); margin-bottom: 6px; }
+    input[type=password], input[type=text] {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-size: .9rem;
+      outline: none;
+      transition: border-color .2s;
+    }
+    input:focus { border-color: var(--accent); }
+
+    /* ─── Buttons ─── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      font-size: .9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity .2s, transform .1s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: var(--accent2); color: #0f1117; }
+    .btn-danger  { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+    .btn-ghost   { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn-sm { padding: 6px 12px; font-size: .8rem; }
+
+    /* ─── Drop zone ─── */
+    #drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 48px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+    }
+    #drop-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(79,127,255,.06);
+    }
+    #drop-zone .drop-icon { font-size: 2.4rem; margin-bottom: 12px; }
+    #drop-zone p { color: var(--muted); font-size: .9rem; }
+    #drop-zone strong { color: var(--text); }
+    #file-input { display: none; }
+
+    /* ─── File list ─── */
+    #file-list { list-style: none; }
+    #file-list li {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 16px;
+      border-radius: 8px;
+      background: var(--surface2);
+      margin-bottom: 10px;
+      border: 1px solid var(--border);
+    }
+    .file-icon { font-size: 1.4rem; flex-shrink: 0; }
+    .file-info { flex: 1; min-width: 0; }
+    .file-name {
+      font-weight: 500; font-size: .9rem;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .file-meta { font-size: .75rem; color: var(--muted); margin-top: 2px; }
+    .file-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+    /* ─── Alert ─── */
+    #alert {
+      position: fixed; top: 80px; right: 24px;
+      min-width: 280px; max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      font-size: .87rem;
+      display: none;
+      z-index: 999;
+      box-shadow: 0 8px 32px rgba(0,0,0,.4);
+    }
+    #alert.show { display: block; }
+    #alert.success { border-color: var(--accent2); }
+    #alert.error   { border-color: var(--danger); }
+
+    /* ─── Tabs ─── */
+    .tabs { display: flex; gap: 4px; margin-bottom: 20px; }
+    .tab-btn {
+      padding: 8px 18px; border-radius: 8px; border: none;
+      background: transparent; color: var(--muted);
+      cursor: pointer; font-size: .88rem;
+      transition: background .15s, color .15s;
+    }
+    .tab-btn.active {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    /* ─── Misc ─── */
+    .divider { height: 1px; background: var(--border); margin: 24px 0; }
+    .empty-state {
+      text-align: center; padding: 48px;
+      color: var(--muted); font-size: .9rem;
+    }
+    .empty-state .icon { font-size: 2.5rem; margin-bottom: 12px; }
+    .loading { opacity: .5; pointer-events: none; }
+    .chip {
+      display: inline-block; padding: 2px 10px;
+      border-radius: 20px; font-size: .72rem;
+      background: rgba(79,127,255,.15); color: var(--accent);
+      border: 1px solid rgba(79,127,255,.3);
+    }
+    .chip.green {
+      background: rgba(56,217,169,.12); color: var(--accent2);
+      border-color: rgba(56,217,169,.3);
+    }
+
+    .algo-info {
+      display: flex; gap: 10px; flex-wrap: wrap;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🔐</div>
+    国密保密文件库
+    <span class="badge">SM4-CBC · SM3</span>
+  </div>
+  <div class="status-bar">
+    <div class="status-dot" id="status-dot"></div>
+    <span id="status-text">检测中...</span>
+    <button class="btn btn-ghost btn-sm" id="lock-btn" style="display:none" onclick="doLock()">🔒 锁定</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- Auth Panel -->
+  <div id="auth-panel" class="card" style="display:none">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('unlock')">解锁文件库</button>
+      <button class="tab-btn" id="init-tab-btn" onclick="switchTab('init')" style="display:none">初始化文件库</button>
+    </div>
+
+    <div id="tab-unlock">
+      <div class="card-title">🔑 输入主密码解锁</div>
+      <div class="form-group">
+        <label>主密码</label>
+        <input type="password" id="unlock-pwd" placeholder="请输入主密码" onkeydown="if(event.key==='Enter')doUnlock()"/>
+      </div>
+      <button class="btn btn-primary" onclick="doUnlock()">解锁文件库</button>
+    </div>
+
+    <div id="tab-init" style="display:none">
+      <div class="card-title">🆕 创建新文件库 <span>首次使用，请设置主密码</span></div>
+      <div class="form-group">
+        <label>主密码（至少6位）</label>
+        <input type="password" id="init-pwd" placeholder="设置主密码"/>
+      </div>
+      <div class="form-group">
+        <label>确认密码</label>
+        <input type="password" id="init-pwd2" placeholder="再次输入主密码" onkeydown="if(event.key==='Enter')doInit()"/>
+      </div>
+      <button class="btn btn-success" onclick="doInit()">初始化并进入</button>
+    </div>
+  </div>
+
+  <!-- Vault Panel -->
+  <div id="vault-panel" style="display:none">
+
+    <!-- Algorithm Info -->
+    <div class="card">
+      <div class="card-title">🛡️ 算法信息</div>
+      <div class="algo-info">
+        <span class="chip green">SM4-CBC 文件加密</span>
+        <span class="chip green">SM3 完整性校验</span>
+        <span class="chip">SM3-HMAC-KDF 密钥派生</span>
+        <span class="chip">KEK 密钥封装机制</span>
+        <span class="chip">每文件独立密钥</span>
+        <span class="chip">PKCS7 填充</span>
+      </div>
+    </div>
+
+    <!-- Upload -->
+    <div class="card">
+      <div class="card-title">📤 添加文件到文件库</div>
+      <div id="drop-zone" onclick="document.getElementById('file-input').click()"
+           ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)">
+        <div class="drop-icon">📁</div>
+        <p><strong>点击选择文件</strong> 或拖拽文件到此处</p>
+        <p style="margin-top:6px;font-size:.8rem;">文件将使用 SM4-CBC 加密后存储</p>
+      </div>
+      <input type="file" id="file-input" multiple onchange="uploadFiles(this.files)"/>
+    </div>
+
+    <!-- File List -->
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between">
+        <span>📂 文件库列表</span>
+        <button class="btn btn-ghost btn-sm" onclick="loadFiles()">🔄 刷新</button>
+      </div>
+      <ul id="file-list">
+        <li class="empty-state" style="border:none;background:none">
+          <div class="icon">📭</div>
+          <div>文件库为空</div>
+        </li>
+      </ul>
+    </div>
+
+  </div>
+</main>
+
+<!-- Alert -->
+<div id="alert"></div>
+
+<script>
+  let vaultUnlocked = false;
+
+  async function api(path, opts={}) {
+    const r = await fetch(path, {
+      headers: {'Content-Type': 'application/json'},
+      ...opts,
+    });
+    return r.json();
+  }
+
+  function showAlert(msg, type='success', duration=3000) {
+    const el = document.getElementById('alert');
+    el.textContent = (type === 'success' ? '✅ ' : '❌ ') + msg;
+    el.className = 'show ' + type;
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.className = '', duration);
+  }
+
+  async function checkStatus() {
+    const s = await api('/api/status');
+    vaultUnlocked = s.unlocked;
+    const dot = document.getElementById('status-dot');
+    const txt = document.getElementById('status-text');
+    const lockBtn = document.getElementById('lock-btn');
+    const authPanel = document.getElementById('auth-panel');
+    const vaultPanel = document.getElementById('vault-panel');
+
+    if (s.unlocked) {
+      dot.className = 'status-dot unlocked';
+      txt.textContent = '文件库已解锁';
+      lockBtn.style.display = 'inline-flex';
+      authPanel.style.display = 'none';
+      vaultPanel.style.display = 'block';
+      loadFiles();
+    } else {
+      dot.className = 'status-dot';
+      txt.textContent = '文件库已锁定';
+      lockBtn.style.display = 'none';
+      authPanel.style.display = 'block';
+      vaultPanel.style.display = 'none';
+
+      if (!s.initialized) {
+        document.getElementById('init-tab-btn').style.display = 'inline-block';
+        switchTab('init');
+      } else {
+        document.getElementById('init-tab-btn').style.display = 'none';
+        switchTab('unlock');
+      }
+    }
+  }
+
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-unlock').style.display = tab === 'unlock' ? 'block' : 'none';
+    document.getElementById('tab-init').style.display  = tab === 'init'   ? 'block' : 'none';
+    const btns = document.querySelectorAll('.tab-btn');
+    btns[0].classList.toggle('active', tab === 'unlock');
+    if (btns[1]) btns[1].classList.toggle('active', tab === 'init');
+  }
+
+  async function doUnlock() {
+    const pwd = document.getElementById('unlock-pwd').value;
+    const r = await api('/api/unlock', {method:'POST', body: JSON.stringify({password: pwd})});
+    if (r.success) { showAlert('文件库已解锁'); checkStatus(); }
+    else showAlert(r.error, 'error');
+  }
+
+  async function doInit() {
+    const pwd  = document.getElementById('init-pwd').value;
+    const pwd2 = document.getElementById('init-pwd2').value;
+    if (pwd !== pwd2) { showAlert('两次密码不一致', 'error'); return; }
+    if (pwd.length < 6) { showAlert('密码至少6位', 'error'); return; }
+    const r = await api('/api/init', {method:'POST', body: JSON.stringify({password: pwd})});
+    if (r.success) { showAlert('文件库初始化成功'); checkStatus(); }
+    else showAlert(r.error, 'error');
+  }
+
+  async function doLock() {
+    await api('/api/lock', {method:'POST'});
+    showAlert('文件库已锁定');
+    checkStatus();
+  }
+
+  async function loadFiles() {
+    const r = await api('/api/files');
+    const ul = document.getElementById('file-list');
+    if (!r.success || !r.files.length) {
+      ul.innerHTML = `<li style="border:none;background:none">
+        <div class="empty-state"><div class="icon">📭</div><div>文件库为空，请添加文件</div></div>
+      </li>`;
+      return;
+    }
+    ul.innerHTML = r.files.map(f => `
+      <li>
+        <div class="file-icon">${fileIcon(f.original_name)}</div>
+        <div class="file-info">
+          <div class="file-name" title="${f.original_name}">${f.original_name}</div>
+          <div class="file-meta">${fmtSize(f.size)} · 加密存储 · ${f.added_at}</div>
+        </div>
+        <div class="file-actions">
+          <button class="btn btn-success btn-sm" onclick="downloadFile('${f.file_id}')">⬇ 导出</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteFile('${f.file_id}', this)">🗑 删除</button>
+        </div>
+      </li>
+    `).join('');
+  }
+
+  function fileIcon(name) {
+    const ext = name.split('.').pop().toLowerCase();
+    const map = {pdf:'📄',png:'🖼',jpg:'🖼',jpeg:'🖼',gif:'🖼',mp4:'🎬',mp3:'🎵',
+                 zip:'🗜',rar:'🗜',doc:'📝',docx:'📝',xls:'📊',xlsx:'📊',txt:'📃',py:'🐍'};
+    return map[ext] || '📦';
+  }
+
+  function fmtSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes/1024).toFixed(1) + ' KB';
+    return (bytes/1048576).toFixed(2) + ' MB';
+  }
+
+  async function uploadFiles(files) {
+    for (const file of files) {
+      const fd = new FormData();
+      fd.append('file', file);
+      showAlert(`正在加密上传: ${file.name}...`, 'success', 10000);
+      const r = await fetch('/api/files/upload', {method:'POST', body: fd});
+      const json = await r.json();
+      if (json.success) showAlert(`✔ 已加密存储: ${file.name}`);
+      else showAlert(json.error, 'error');
+    }
+    loadFiles();
+    document.getElementById('file-input').value = '';
+  }
+
+  async function downloadFile(fileId) {
+    showAlert('正在解密...', 'success', 5000);
+    const r = await fetch(`/api/files/${fileId}/download`);
+    if (!r.ok) {
+      const j = await r.json();
+      showAlert(j.error, 'error'); return;
+    }
+    const cd = r.headers.get('Content-Disposition') || '';
+    let name = 'download';
+    const m = cd.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+    if (m) name = decodeURIComponent(m[1].replace(/['"]/g, ''));
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.click();
+    URL.revokeObjectURL(url);
+    showAlert(`文件已导出: ${name} (SM3完整性验证通过)`);
+  }
+
+  async function deleteFile(fileId, btn) {
+    if (!confirm('确认从文件库删除此文件？此操作不可恢复。')) return;
+    btn.disabled = true;
+    const r = await api(`/api/files/${fileId}`, {method:'DELETE'});
+    if (r.success) { showAlert('文件已从文件库删除'); loadFiles(); }
+    else showAlert(r.error, 'error');
+  }
+
+  function onDragOver(e) {
+    e.preventDefault();
+    document.getElementById('drop-zone').classList.add('dragover');
+  }
+  function onDragLeave(e) {
+    document.getElementById('drop-zone').classList.remove('dragover');
+  }
+  function onDrop(e) {
+    e.preventDefault();
+    document.getElementById('drop-zone').classList.remove('dragover');
+    uploadFiles(e.dataTransfer.files);
+  }
+
+  checkStatus();
+</script>
+</body>
+</html>
